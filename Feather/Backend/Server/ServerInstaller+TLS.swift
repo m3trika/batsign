@@ -68,10 +68,13 @@ extension ServerInstaller {
 		let app = Application(Self.env)
 		app.threadPool = .init(numberOfThreads: 1)
 
-		// Preserve the existing local installation behavior: use TLS when a
-		// certificate is configured and usable; otherwise serve via the local
-		// listener as before. The OTA manifest's URLs must match this choice.
-		if getServerMethod() != 1, Self.hasCertificateMaterial(), let tls = try tls() {
+		// Both server methods serve TLS when a certificate is configured and
+		// usable. installd refuses an itms-services manifest over plain HTTP, so
+		// Semi Local, which used to serve HTTP on the LAN address, could never
+		// install anything; it now differs from Fully Local only in how the link
+		// is opened (an in-app Safari page). The OTA manifest's URLs must match
+		// this choice.
+		if Self.hasCertificateMaterial(), let tls = try tls() {
 			app.http.server.configuration.tlsConfiguration = tls
 			usesTLS = true
 		}
@@ -89,13 +92,11 @@ extension ServerInstaller {
 	// MARK: Files/IP
 	func sni() -> String {
 		let localhost = "127.0.0.1"
-		
-		if getServerMethod() == 1 {
-			return !self.getIPFix()
-				? (Self.getLocalAddress() ?? localhost)
-				: localhost
-		}
-		
+
+		// The certificate's name for both server methods: it is the only host
+		// the TLS identity is valid for. (Semi Local used to pick the LAN or
+		// cellular address here, which no certificate covers.)
+		//
 		// An empty file is not a host name. Both of these used to be returned as
 		// they came, and an empty host is a URL that cannot be built.
 		if let name = readCommonName(), !name.isEmpty {

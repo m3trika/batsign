@@ -42,11 +42,20 @@ class ServerInstaller: Identifiable, ObservableObject {
 		self.viewModel = viewModel
 		_setup()
 
-		// Fully Local with the private CA: if the phone does not trust the CA
-		// yet, installd would refuse the manifest without telling anyone and the
-		// install would sit on "Ready" for ever. Refuse here instead, with the
-		// steps to fix it.
-		if _server != nil, getServerMethod() != 1, usesTLS, LocalCA.isBundled {
+		// iOS only installs from an HTTPS manifest. A server that came up
+		// without TLS would hand installd a link it silently ignores, so it is
+		// refused here with a reason instead.
+		if _server != nil, !usesTLS {
+			startupError = PlainHTTPError()
+			_server?.shutdown()
+			_server = nil
+		}
+
+		// With the private CA (either server method): if the phone does not
+		// trust the CA yet, installd would refuse the manifest without telling
+		// anyone and the install would sit on "Ready" for ever. Refuse here
+		// instead, with the steps to fix it.
+		if _server != nil, usesTLS, LocalCA.isBundled {
 			if case .notTrusted(let reason) = LocalCA.evaluateSystemTrust() {
 				startupError = LocalCA.NotTrustedError(reason: reason)
 				_server?.shutdown()
@@ -156,7 +165,14 @@ class ServerInstaller: Identifiable, ObservableObject {
 		UserDefaults.standard.integer(forKey: "Feather.serverMethod")
 	}
 	
-	func getIPFix() -> Bool {
-		UserDefaults.standard.bool(forKey: "Feather.ipFix")
+}
+
+/// The local server has no usable HTTPS certificate. iOS will not install
+/// from a plain-HTTP manifest, so starting the server would only hang.
+struct PlainHTTPError: LocalizedError {
+	var errorDescription: String? {
+		"The local install server has no usable HTTPS certificate, and iOS only installs from HTTPS. "
+			+ "Use a build that bundles the local CA (Settings › Installation › Server & SSL), "
+			+ "or the pairing file and tunnel install method."
 	}
 }

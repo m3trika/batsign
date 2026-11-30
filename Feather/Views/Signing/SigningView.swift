@@ -287,13 +287,14 @@ extension SigningView {
 					options: $_temporaryOptions.optional()
 				)
 			}
-			#if NIGHTLY || DEBUG
-				NavigationLink(.localized("Entitlements") + " (BETA)") {
-					SigningEntitlementsView(
-						bindingValue: $_temporaryOptions.appEntitlementsFile
-					)
-				}
-			#endif
+			NavigationLink(.localized("Entitlements")) {
+				SigningEntitlementsView(
+					bindingValue: $_temporaryOptions.appEntitlementsFile,
+					provisionPath: _selectedCert().flatMap {
+						Storage.shared.getFile(.provision, from: $0)?.path
+					}
+				)
+			}
 			NavigationLink(.localized("Tweaks")) {
 				SigningTweaksView(
 					options: $_temporaryOptions

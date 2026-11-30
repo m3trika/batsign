@@ -17,6 +17,18 @@ Fully Local installs use a private certificate authority (CA) made at build time
 If an install stays on *Ready*, your DNS is probably blocking `backloop.dev`
 (Private Relay, a VPN or an ad-blocker DNS). Allowlist it.
 
+**Semi Local** uses the same HTTPS server and CA. It only opens the install
+through an in-app Safari page instead of directly, which can help if the prompt
+never appears.
+
+## Custom entitlements
+
+When signing, **Entitlements** lets you pick a `.plist` or `.entitlements` file
+that replaces the profile's entitlements. `application-identifier`,
+`team-identifier` and `get-task-allow` always come from your profile, and keychain
+groups are moved to your team. Keys your profile does not grant are listed,
+because iOS will usually refuse to install the app with them.
+
 ## Building
 
 ```

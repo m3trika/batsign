@@ -67,8 +67,9 @@ extension ServerInstaller {
 		app.http.server.configuration.tcpNoDelay = true
 		// `::` accepts IPv6 and, on Darwin (IPV6_V6ONLY off by default), IPv4
 		// too, so the certificate's name works whether it resolves to
-		// 127.0.0.1 or ::1. `ServerInstaller.init` falls back to 0.0.0.0 if the
-		// bind fails.
+		// 127.0.0.1 or ::1. `ServerInstaller.init` falls back to 127.0.0.1 if the
+		// bind fails. Requests from anything but loopback are refused in
+		// `_configureRoutes`.
 		app.http.server.configuration.address = .hostname("::", port: port)
 		app.http.server.configuration.port = port
 		app.routes.defaultMaxBodySize = "128mb"

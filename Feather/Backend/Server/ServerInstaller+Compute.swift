@@ -40,7 +40,7 @@ extension ServerInstaller {
 	/// Whether this server is serving TLS, which is what the install URLs have to
 	/// agree with. See `setupApp`.
 	private var isSecure: Bool {
-		getServerMethod() != 1 && usesTLS
+		usesTLS
 	}
 
 	var plistEndpoint: URL {

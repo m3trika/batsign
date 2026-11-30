@@ -9,7 +9,6 @@ import SwiftUI
 import NimbleViews
 
 struct ServerView: View {
-	@AppStorage("Feather.ipFix") private var _ipFix: Bool = false
 	@AppStorage("Feather.serverMethod") private var _serverMethod: Int = 0
 	@AppStorage("Feather.batchGroupSize") private var _batchGroupSize: Int = 5
 	@State private var _isUpdatingCertificates = false
@@ -30,8 +29,8 @@ struct ServerView: View {
 						Text(_serverMethods[index]).tag(index)
 					}
 				}
-				Toggle(.localized("Only use localhost address"), systemImage: "lifepreserver", isOn: $_ipFix)
-					.disabled(_serverMethod != 1)
+			} footer: {
+				Text("Both types use the same local HTTPS server and certificate. Fully Local opens the install prompt directly. Semi Local opens an in-app Safari page that starts it, which can help when the prompt does not appear.")
 			}
 
 			Section {
@@ -44,9 +43,8 @@ struct ServerView: View {
 							.foregroundStyle(.secondary)
 					}
 				}
-				.disabled(_serverMethod != 0)
 			} footer: {
-				Text("Fully Local installs can share one confirmation across several apps. This sets how many apps go into each prompt. 1 gives a separate prompt per app.")
+				Text("Local installs can share one confirmation across several apps. This sets how many apps go into each prompt. 1 gives a separate prompt per app.")
 			}
 
 			if LocalCA.isBundled {
@@ -134,7 +132,7 @@ struct ServerView: View {
 					let message: String
 					switch status {
 					case .trusted:
-						message = "PASS: iOS trusts the local installer certificate. Fully Local installs can start."
+						message = "PASS: iOS trusts the local installer certificate. Local installs can start."
 					case .notTrusted(let reason):
 						message = "FAIL: \(LocalCA.NotTrustedError(reason: reason).localizedDescription)"
 					case .unavailable(let reason):
@@ -149,7 +147,7 @@ struct ServerView: View {
 		} header: {
 			Text(.localized("Local HTTPS Certificate"))
 		} footer: {
-			Text("Fully Local installs use a private certificate made when this build was compiled. Do this once: Export Trust Profile, save it to Files, open it, install it in Settings › General › VPN & Device Management, then turn on \"BatSign Local Installer CA\" in Settings › General › About › Certificate Trust Settings. It only works for \(LocalCA.hostname ?? "the local installer").")
+			Text("Local installs use a private certificate made when this build was compiled. Do this once: Export Trust Profile, save it to Files, open it, install it in Settings › General › VPN & Device Management, then turn on \"BatSign Local Installer CA\" in Settings › General › About › Certificate Trust Settings. It only works for \(LocalCA.hostname ?? "the local installer").")
 		}
 	}
 

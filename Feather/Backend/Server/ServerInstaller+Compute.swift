@@ -51,6 +51,12 @@ extension ServerInstaller {
 		endpointURL(path: "/\(id).ipa", secure: isSecure)
 	}
 
+	/// Answers 200 without touching the install status; see
+	/// `LocalInstallPreflight`.
+	var pingEndpoint: URL {
+		endpointURL(path: "/ping", secure: isSecure)
+	}
+
 	var pageEndpoint: URL {
 		endpointURL(path: "/install", secure: isSecure)
 	}

@@ -18,6 +18,8 @@ struct InstallPreviewView: View {
 	@AppStorage("Feather.installationMethod") private var _installationMethod: Int = 0
 	@AppStorage("Feather.serverMethod") private var _serverMethod: Int = 0
 	@State private var _isWebviewPresenting = false
+	@State private var _preflightFailure: LocalInstallPreflight.Failure?
+	@State private var _isPreflightAlertPresenting = false
 	@State private var progressTask: Task<Void, Never>?
 	/// The packaging pass for this sheet, kept so its working copy can be thrown
 	/// away once the install has read it.
@@ -66,18 +68,17 @@ struct InstallPreviewView: View {
 		.onReceive(viewModel.$status) { newStatus in
 			if _installationMethod == 0 {
 				if case .ready = newStatus {
-					if _serverMethod == 0 {
-						// A link the system will not accept is not something to
-						// force unwrap: it is said, and the sheet stays open.
-						if let link = URL(string: installer.iTunesLink) {
-							UIApplication.shared.open(link)
+					// installd fails silently, so the server is checked the
+					// way it will be reached first: a DNS, certificate or
+					// connection problem is said here instead of the sheet
+					// sitting on "Ready".
+					Task { @MainActor in
+						if let failure = await LocalInstallPreflight.check(installer.pingEndpoint) {
+							_preflightFailure = failure
+							_isPreflightAlertPresenting = true
 						} else {
-							_showInstallError(
-								.localized("The install link could not be opened. Please try again.")
-							)
+							_handOff()
 						}
-					} else if _serverMethod == 1 {
-						_isWebviewPresenting = true
 					}
 				}
 				
@@ -111,6 +112,22 @@ struct InstallPreviewView: View {
 					break
 				}
 			}
+		}
+		.alert(
+			String.localized("Install"),
+			isPresented: $_isPreflightAlertPresenting,
+			presenting: _preflightFailure
+		) { _ in
+			Button(.localized("Try Anyway")) {
+				_handOff()
+			}
+			Button(.localized("Close"), role: .cancel) {
+				installer.stop()
+				HeartbeatManager.shared.start(true)
+				dismiss()
+			}
+		} message: { failure in
+			Text(failure.localizedDescription)
 		}
 		.onAppear(perform: _install)
 		
@@ -247,6 +264,24 @@ struct InstallPreviewView: View {
 					)
 				}
 			}
+		}
+	}
+
+	/// Opens the install: the itms-services link directly (Fully Local) or the
+	/// in-app Safari page that opens it (Semi Local).
+	private func _handOff() {
+		if _serverMethod == 1 {
+			_isWebviewPresenting = true
+			return
+		}
+		// A link the system will not accept is not something to force unwrap:
+		// it is said, and the sheet stays open.
+		if let link = URL(string: installer.iTunesLink) {
+			UIApplication.shared.open(link)
+		} else {
+			_showInstallError(
+				.localized("The install link could not be opened. Please try again.")
+			)
 		}
 	}
 

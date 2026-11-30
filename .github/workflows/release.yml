@@ -119,7 +119,7 @@ jobs:
                "$(openssl pkey -in "$APP/server.pem" -pubout | openssl sha256)"
           plutil -lint "$APP/BatSignLocalCA.mobileconfig"
           if strings "$APP/BatSign" "$APP/Feather" 2>/dev/null | grep -E 'backloop\.dev/pack\.json|perki/backloop'; then
-            echo "note: the legacy download code is still compiled in, but is unused when a local CA is bundled"
+            echo "the legacy backloop.dev download code is back in the app" >&2; exit 1
           fi
           rm -rf verify
 

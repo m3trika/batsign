@@ -11,15 +11,12 @@ import NimbleViews
 struct ServerView: View {
 	@AppStorage("Feather.serverMethod") private var _serverMethod: Int = 0
 	@AppStorage("Feather.batchGroupSize") private var _batchGroupSize: Int = 5
-	@State private var _isUpdatingCertificates = false
 	@State private var _localCATrust: LocalCA.TrustStatus?
 
 	private let _serverMethods: [String] = [
 		.localized("Fully Local"),
 		.localized("Semi Local")
 	]
-
-	private let _serverPackUrl = "https://backloop.dev/pack.json"
 
 	var body: some View {
 		Group {
@@ -51,30 +48,10 @@ struct ServerView: View {
 				_localCASection
 			} else {
 				Section {
-					Button(.localized("Update SSL Certificates"), systemImage: "arrow.down.doc") {
-						guard !_isUpdatingCertificates else { return }
-						_isUpdatingCertificates = true
-
-						FR.downloadSSLCertificates(from: _serverPackUrl) { result in
-							DispatchQueue.main.async {
-								_isUpdatingCertificates = false
-
-								switch result {
-								case .success:
-									UIAlertController.showAlertWithOk(
-										title: .localized("SSL Certificates"),
-										message: .localized("Certificates updated successfully.")
-									)
-								case .failure(let error):
-									UIAlertController.showAlertWithOk(
-										title: .localized("SSL Certificates"),
-										message: "Certificate update failed.\n\n\(error.localizedDescription)"
-									)
-								}
-							}
-						}
-					}
-					.disabled(_isUpdatingCertificates)
+					Text("This build has no local installer certificate, so local installs cannot work. Rebuild with make (it runs scripts/make-local-pki.sh), or use the pairing file and tunnel install method.")
+						.foregroundStyle(.secondary)
+				} header: {
+					Text(.localized("Local HTTPS Certificate"))
 				}
 			}
 		}

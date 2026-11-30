@@ -21,9 +21,8 @@ import Foundation
 import Security
 
 enum LocalCA {
-	/// The three files the TLS server reads. When a private CA is bundled, these
-	/// always come from the app bundle, never from older downloaded copies in
-	/// Documents (see `ServerInstaller.getUrl`).
+	/// The three files the TLS server reads, always from the app bundle (see
+	/// `ServerInstaller.getUrl`).
 	static let identityFileNames: Set<String> = ["server.crt", "server.pem", "commonName.txt"]
 
 	static var certificateURL: URL? {

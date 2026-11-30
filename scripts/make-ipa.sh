@@ -26,15 +26,11 @@ rm -rf _build
 mkdir -p packages
 
 echo "==> resolve dependencies (TLS material for the install server)"
-if [ -f deps/server.crt ] && [ -f deps/server.pem ] && [ -f deps/commonName.txt ]; then
+if [ -f deps/server.crt ] && [ -f deps/server.pem ] && [ -f deps/commonName.txt ] && [ -f deps/BatSignLocalCA.mobileconfig ]; then
   echo "    deps/ already present"
 else
-  echo "    fetching from backloop.dev"
-  rm -rf deps && mkdir -p deps
-  curl -fsSL "https://backloop.dev/pack.json" -o /tmp/batsign-cert.json
-  jq -r '.cert' /tmp/batsign-cert.json > deps/server.crt
-  jq -r '{key1, key2} | .key1, .key2' /tmp/batsign-cert.json > deps/server.pem
-  jq -r '.info.domains.commonName' /tmp/batsign-cert.json > deps/commonName.txt
+  echo "    generating the private local CA and leaf"
+  sh scripts/make-local-pki.sh --out deps
 fi
 
 echo "==> build (Release, device, unsigned)"

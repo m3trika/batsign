@@ -27,22 +27,6 @@ extension ServerInstaller {
 		return try operation()
 	}
 
-	/// Parses the complete PEM chain and private key and asks NIOSSL to build
-	/// a server context. Building the context verifies that the staged
-	/// identity is usable before it is allowed to replace the currently
-	/// working files.
-	static func validateTLSIdentity(
-		certificateURL: URL,
-		privateKeyURL: URL
-	) throws {
-		_ = try NIOSSLContext(
-			configuration: makeTLSConfiguration(
-				certificateURL: certificateURL,
-				privateKeyURL: privateKeyURL
-			)
-		)
-	}
-
 	private static func makeTLSConfiguration(
 		certificateURL: URL,
 		privateKeyURL: URL
@@ -81,7 +65,11 @@ extension ServerInstaller {
 
 		app.http.server.configuration.hostname = sni()
 		app.http.server.configuration.tcpNoDelay = true
-		app.http.server.configuration.address = .hostname("0.0.0.0", port: port)
+		// `::` accepts IPv6 and, on Darwin (IPV6_V6ONLY off by default), IPv4
+		// too, so the certificate's name works whether it resolves to
+		// 127.0.0.1 or ::1. `ServerInstaller.init` falls back to 0.0.0.0 if the
+		// bind fails.
+		app.http.server.configuration.address = .hostname("::", port: port)
 		app.http.server.configuration.port = port
 		app.routes.defaultMaxBodySize = "128mb"
 		app.routes.caseInsensitive = false
@@ -134,11 +122,6 @@ extension ServerInstaller {
 	}
 	
 	func tls() throws -> TLSConfiguration? {
-		// A positively blocked identity is never presented again. Returning nil
-		// makes setup fail closed with `unusableTLSIdentity`; callers may use the
-		// pairing/tunnel installer instead, but this server never downgrades to HTTP.
-		guard !FR.isActiveSSLCertificateBlocked() else { return nil }
-
 		return try Self.withTLSIdentityLock {
 			guard
 				let crt = Self.getUrl("server", ext: "crt"),
@@ -173,68 +156,12 @@ extension ServerInstaller {
 }
 
 extension ServerInstaller {
+	/// The TLS identity files. They only ever come from the app bundle: the
+	/// build bundles a leaf issued by the private local CA (see `LocalCA`).
+	/// Copies that old versions downloaded into Documents (the dead public
+	/// backloop.dev certificates) are ignored.
 	static func getUrl(_ name: String, ext: String) -> URL? {
-		let fileManager = FileManager.default
-
-		// A build with a private local CA always serves the leaf that CA issued.
-		// Certificates downloaded by older versions may still sit in Documents;
-		// they are the dead public backloop.dev ones and must not win.
-		if LocalCA.isBundled,
-			LocalCA.identityFileNames.contains("\(name).\(ext)"),
-			let bundled = Bundle.main.url(forResource: name, withExtension: ext) {
-			return bundled
-		}
-
-		// The directory the certificate fix installs into.
-		let serverURL = URL.documentsDirectory.appendingPathComponent("App").appendingPathComponent("Server").appendingPathComponent("\(name).\(ext)")
-		if fileManager.fileExists(atPath: serverURL.path) {
-			return serverURL
-		}
-
-		let documentsURL = URL.documentsDirectory.appendingPathComponent("\(name).\(ext)")
-		if fileManager.fileExists(atPath: documentsURL.path) {
-			return documentsURL
-		}
-
-		let oldServerURL = URL.documentsDirectory.appendingPathComponent("Server").appendingPathComponent("\(name).\(ext)")
-		if fileManager.fileExists(atPath: oldServerURL.path) {
-			return oldServerURL
-		}
-
-		return Bundle.main.url(forResource: name, withExtension: ext)
+		Bundle.main.url(forResource: name, withExtension: ext)
 	}
-	
-	static func getLocalAddress() -> String? {
-		var address: String?
-		var ifaddr: UnsafeMutablePointer<ifaddrs>?
-		guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return nil }
-		defer { freeifaddrs(first) }
 
-		var current: UnsafeMutablePointer<ifaddrs>? = first
-		while let interfacePointer = current {
-			let interface = interfacePointer.pointee
-			if let socketAddress = interface.ifa_addr,
-			   socketAddress.pointee.sa_family == UInt8(AF_INET) {
-				let name = String(cString: interface.ifa_name)
-				if name == "en0" || name == "pdp_ip0" {
-					var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-					let result = getnameinfo(
-						socketAddress,
-						socklen_t(socketAddress.pointee.sa_len),
-						&hostname,
-						socklen_t(hostname.count),
-						nil,
-						0,
-						NI_NUMERICHOST
-					)
-					if result == 0 {
-						address = String(cString: hostname)
-					}
-				}
-			}
-			current = interface.ifa_next
-		}
-		
-		return address
-	}
 }

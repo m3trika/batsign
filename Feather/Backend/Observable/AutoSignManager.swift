@@ -1101,6 +1101,18 @@ final class AutoSignManager: ObservableObject {
 			)
 		}
 
+		// installd fails silently: a blocked DNS name or an untrusted certificate
+		// leaves the install waiting for ever. The server is checked the way
+		// installd will reach it, and a certain failure is reported with its
+		// cause. An uncertain one is logged and the install still goes ahead.
+		if let failure = await LocalInstallPreflight.check(installer.pingEndpoint) {
+			if failure.isDefinite {
+				installer.stop()
+				throw failure
+			}
+			Self.handOffLog.warning("install: preflight inconclusive, continuing: \(failure.localizedDescription, privacy: .public)")
+		}
+
 		let handler = ArchiveHandler(app: app, viewModel: viewModel)
 		try await handler.move()
 		let packageUrl = try await handler.archive()

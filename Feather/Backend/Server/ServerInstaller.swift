@@ -13,6 +13,7 @@ import NIOSSL
 import NIOTLS
 import SwiftUI
 import IDeviceSwift
+import OSLog
 
 // MARK: - Class
 class ServerInstaller: Identifiable, ObservableObject {
@@ -69,8 +70,22 @@ class ServerInstaller: Identifiable, ObservableObject {
 			try _server?.server.start()
 			_needsShutdown = _server != nil
 		} catch {
-			self.startupError = error
-			_server = nil
+			// The server listens on `::` so that both 127.0.0.1 and ::1 reach
+			// it. Should IPv6 be unavailable, IPv4 alone is what it used to be.
+			if let server = _server {
+				Logger.misc.warning("install server: dual-stack bind failed (\(error.localizedDescription, privacy: .public)), retrying on IPv4")
+				server.http.server.configuration.address = .hostname("0.0.0.0", port: port)
+				do {
+					try server.server.start()
+					_needsShutdown = true
+				} catch {
+					self.startupError = error
+					_server = nil
+				}
+			} else {
+				self.startupError = error
+				_server = nil
+			}
 		}
 	}
 
@@ -137,6 +152,9 @@ class ServerInstaller: Identifiable, ObservableObject {
 					}
 
 				}
+			case pingEndpoint.path:
+				// For `LocalInstallPreflight`; changes no install status.
+				return Response(status: .ok, body: .init(string: "ok"))
 			case "/install":
 				var headers = HTTPHeaders()
 				headers.add(name: .contentType, value: "text/html")

@@ -74,7 +74,7 @@ class ServerInstaller: Identifiable, ObservableObject {
 			// it. Should IPv6 be unavailable, IPv4 alone is what it used to be.
 			if let server = _server {
 				Logger.misc.warning("install server: dual-stack bind failed (\(error.localizedDescription, privacy: .public)), retrying on IPv4")
-				server.http.server.configuration.address = .hostname("0.0.0.0", port: port)
+				server.http.server.configuration.address = .hostname("127.0.0.1", port: port)
 				do {
 					try server.server.start()
 					_needsShutdown = true
@@ -120,6 +120,12 @@ class ServerInstaller: Identifiable, ObservableObject {
 	private func _configureRoutes() {
 		_server?.get("*") { [weak self] req in
 			guard let self else { return Response(status: .badGateway) }
+			// Only this device installs from this server. It listens on `::`
+			// so both 127.0.0.1 and ::1 work, which also makes it reachable
+			// from the local network: anything not from loopback is refused.
+			guard Self.isLoopback(req.remoteAddress?.ipAddress) else {
+				return Response(status: .forbidden)
+			}
 			switch req.url.path {
 			case plistEndpoint.path:
 				self._updateStatus(.sendingManifest)
@@ -179,6 +185,15 @@ class ServerInstaller: Identifiable, ObservableObject {
 		}
 	}
 		
+	/// 127.0.0.0/8, ::1, or an IPv4-mapped 127.x address.
+	static func isLoopback(_ address: String?) -> Bool {
+		guard let address else { return false }
+		let lowered = address.lowercased()
+		return lowered == "::1"
+			|| lowered.hasPrefix("127.")
+			|| lowered.hasPrefix("::ffff:127.")
+	}
+
 	func getServerMethod() -> Int {
 		UserDefaults.standard.integer(forKey: "Feather.serverMethod")
 	}
